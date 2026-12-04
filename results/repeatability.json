@@ -1,0 +1,166 @@
+{
+  "all_ten_tasks_passed": true,
+  "by_task": {
+    "0": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "1": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "2": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "3": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "4": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "5": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "6": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "7": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "8": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    },
+    "9": {
+      "passed": true,
+      "checks": {
+        "initial_rng_exact": true,
+        "ordered_trace_exact": true,
+        "native_records_exact": true,
+        "all_decoded_videos_exact": true,
+        "accepted_frames_exact": true,
+        "same_allocation": true
+      },
+      "trace_lengths": [
+        104,
+        104
+      ],
+      "first_trace_difference": null
+    }
+  },
+  "scope": "Primary80paired task/init units: base versus selected_a. Report selected_b independently and compare exact traces; never average/select repetitions for the headline. Task-stratified paired scene bootstrap; no training-seed population claim."
+}

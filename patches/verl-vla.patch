@@ -1,0 +1,470 @@
+diff --git a/src/verl_vla/envs/base.py b/src/verl_vla/envs/base.py
+index 7856991..618d343 100644
+--- a/src/verl_vla/envs/base.py
++++ b/src/verl_vla/envs/base.py
+@@ -856,13 +856,17 @@ class BaseEnv(gym.Env):
+         for local_id, env_id in enumerate(env_ids):
+             if self._recorder_episode_done[env_id]:
+                 continue
++            record_extra = dict(extras[local_id])
++            for key in ("task_id", "eval_episode_id"):
++                if key in source_obs:
++                    record_extra[f"portfolio_{key}"] = int(source_obs[key][local_id])
+             terminated = bool(terminations[local_id])
+             truncated = bool(truncations[local_id])
+             episode_done = terminated or truncated
+             self.recorder.record_once(
+                 env_id=env_id,
+                 observation=observations[local_id],
+-                extra=extras[local_id],
++                extra=record_extra,
+                 action=actions[local_id],
+                 task=tasks[local_id],
+                 next_reward=rewards[local_id],
+diff --git a/src/verl_vla/envs/libero/config.py b/src/verl_vla/envs/libero/config.py
+index 8b2f8ce..67b6f76 100644
+--- a/src/verl_vla/envs/libero/config.py
++++ b/src/verl_vla/envs/libero/config.py
+@@ -29,6 +29,7 @@ class LiberoSimulatorConfig(BaseConfig):
+     task_ids: list[int] | None = None
+     num_trials_per_task: int | None = None
+     specific_reset_id: int | None = None
++    eval_init_states_root: str | None = None
+     reset_warmup_steps: int = 10
+     camera_depths: bool = False
+     camera_heights: int = 256
+diff --git a/src/verl_vla/envs/libero/libero_env.py b/src/verl_vla/envs/libero/libero_env.py
+index 604ad72..24234ed 100644
+--- a/src/verl_vla/envs/libero/libero_env.py
++++ b/src/verl_vla/envs/libero/libero_env.py
+@@ -34,7 +34,7 @@ LIBERO_ACTION_DIM = 7
+ 
+ def patched_get_task_init_states(self, i):
+     init_states_path = os.path.join(
+-        get_libero_path("init_states"),
++        getattr(self, "eval_init_states_root", None) or get_libero_path("init_states"),
+         self.tasks[i].problem_folder,
+         self.tasks[i].init_states_file,
+     )
+@@ -159,6 +159,8 @@ class LiberoResetStateMixin:
+         del cfg
+         self.init_random()
+         self.task_suite: Benchmark = get_benchmark(self.libero_cfg.task_suite_name)()
++        if self.only_eval and self.libero_cfg.eval_init_states_root is not None:
++            self.task_suite.eval_init_states_root = self.libero_cfg.eval_init_states_root
+         self.init_reset_states()
+         self._init_env()
+ 
+diff --git a/src/verl_vla/recorder/impl/video.py b/src/verl_vla/recorder/impl/video.py
+index 616219c..c801aed 100644
+--- a/src/verl_vla/recorder/impl/video.py
++++ b/src/verl_vla/recorder/impl/video.py
+@@ -16,6 +16,8 @@
+ 
+ from __future__ import annotations
+ 
++import json
++import os
+ from pathlib import Path
+ from typing import Any
+ 
+@@ -51,6 +53,8 @@ class VideoRecorder(BaseRecorder):
+         self.mode = "train"
+         self.strategy = get_lerobot_strategy(env_type, **(strategy_kwargs or {}))
+         self._frames: list[list[np.ndarray]] = [[] for _ in range(num_envs)]
++        self._episode_metadata: list[dict[str, Any]] = [{} for _ in range(num_envs)]
++        self._portfolio_audit = bool(os.environ.get("PORTFOLIO_EVAL_RECORDS"))
+         self._video_counts: dict[str, np.ndarray] = {self.mode: np.zeros(num_envs, dtype=np.int64)}
+ 
+     @override
+@@ -59,6 +63,7 @@ class VideoRecorder(BaseRecorder):
+             return False
+         for frames in self._frames:
+             frames.clear()
++        self._episode_metadata = [{} for _ in range(self.num_envs)]
+         self.mode = mode
+         self._video_counts.setdefault(mode, np.zeros(self.num_envs, dtype=np.int64))
+         return True
+@@ -79,6 +84,19 @@ class VideoRecorder(BaseRecorder):
+         is_intervention: Any = False,
+         critic_value: Any = None,
+     ) -> None:
++        if self._portfolio_audit and self.mode == "eval":
++            metadata = self._episode_metadata[env_id]
++            identity = {key: int(extra[f"portfolio_{key}"])
++                        for key in ("task_id", "eval_episode_id")
++                        if extra is not None and f"portfolio_{key}" in extra}
++            if metadata:
++                assert all(metadata.get(key) == value for key, value in identity.items())
++            else:
++                metadata.update(identity, task=task, success=False, return_sum=0.0)
++            metadata["success"] |= bool(next_success)
++            metadata["return_sum"] += float(next_reward)
++            metadata["terminated"] = bool(next_terminated)
++            metadata["truncated"] = bool(next_truncated)
+         frame = self.strategy.make_frame(
+             observation={**observation, **(extra or {})},
+             action=action,
+@@ -115,12 +133,20 @@ class VideoRecorder(BaseRecorder):
+         output_dir = self.root / self.mode / f"rank_{self.rank}" / f"stage_{self.stage_id}" / f"env_{env_id}"
+         video_name = f"{self._video_counts[self.mode][env_id]}"
+         save_rollout_video(frames, output_dir=str(output_dir), video_name=video_name, fps=self.cfg.fps)
++        if self._portfolio_audit and self.mode == "eval":
++            metadata = {**self._episode_metadata[env_id], "frames": len(frames),
++                        "rank": int(self.rank), "stage_id": int(self.stage_id), "env_id": int(env_id),
++                        "video_counter": int(self._video_counts[self.mode][env_id]),
++                        "video": str((output_dir / f"{video_name}.mp4").relative_to(self.root))}
++            (output_dir / f"{video_name}.json").write_text(json.dumps(metadata, indent=2))
+         self._video_counts[self.mode][env_id] += 1
+         frames.clear()
++        self._episode_metadata[env_id].clear()
+ 
+     @override
+     def clear_episode(self, env_id: int = 0) -> None:
+         self._frames[env_id].clear()
++        self._episode_metadata[env_id].clear()
+ 
+     @override
+     def finalize(self) -> None:
+diff --git a/src/verl_vla/train_cluster/cluster.py b/src/verl_vla/train_cluster/cluster.py
+index c5b85a0..58e6300 100644
+--- a/src/verl_vla/train_cluster/cluster.py
++++ b/src/verl_vla/train_cluster/cluster.py
+@@ -15,6 +15,9 @@
+ from __future__ import annotations
+ 
+ import logging
++import json
++import os
++import time
+ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any, Callable, cast
+@@ -583,6 +586,7 @@ class TrainCluster:
+         accepted_eval_episode_counts = np.zeros(benchmark_size, dtype=np.int64)
+ 
+         eval_step = 0
++        eval_wall_started = time.perf_counter()
+         rollout_metric_lists: dict[str, list[float]] = {}
+         trajectory_records: list[dict[str, float | int | bool]] = []
+         carry_state: dict[str, np.ndarray | None] = {
+@@ -611,6 +615,31 @@ class TrainCluster:
+                     accepted_eval_episode_counts[eval_episode_id] += 1
+             else:
+                 trajectory_records.extend(new_records[: target_episodes - len(trajectory_records)])
++            # Optional audit sink: preserve accepted, de-duplicated episodes even
++            # if later rendering or storage fails. This does not affect sampling.
++            records_path = os.environ.get("PORTFOLIO_EVAL_RECORDS")
++            if records_path:
++                destination = Path(records_path)
++                destination.parent.mkdir(parents=True, exist_ok=True)
++                temporary = destination.with_suffix(destination.suffix + ".tmp")
++                temporary.write_text(json.dumps({
++                    "benchmark_size": benchmark_size,
++                    "target_episodes": target_episodes,
++                    "complete": len(trajectory_records) == target_episodes,
++                    "completed_rollout_batches": eval_step + 1,
++                    "evaluation_wall_seconds": time.perf_counter() - eval_wall_started,
++                    "rollout_metric_totals": {
++                        key: float(sum(values))
++                        for key, values in rollout_metric_lists.items()
++                        if key.startswith("count/") or key in {
++                            "timing_s/env_loop_total",
++                            "timing_s/env_loop_rollout_wait_sum",
++                            "timing_s/env_loop_env_wait_sum",
++                        }
++                    },
++                    "records": trajectory_records,
++                }, indent=2))
++                temporary.replace(destination)
+             eval_step += 1
+ 
+         metrics = self._trajectory_metrics_from_records(
+diff --git a/src/verl_vla/utils/dataloader/config.py b/src/verl_vla/utils/dataloader/config.py
+index 27f43e8..59f9a9f 100644
+--- a/src/verl_vla/utils/dataloader/config.py
++++ b/src/verl_vla/utils/dataloader/config.py
+@@ -28,6 +28,7 @@ class LeRobotDataLoaderConfig(BaseConfig):
+     repo_id: str | None = None
+     root: str | None = None
+     revision: str | None = "main"
++    episodes: list[int] | None = None
+     batch_size: int = 32
+     num_workers: int = 4
+     persistent_workers: bool = True
+@@ -44,6 +45,13 @@ class LeRobotDataLoaderConfig(BaseConfig):
+     action_key: str = "action"
+ 
+     def __post_init__(self):
++        if self.episodes is not None:
++            if not self.episodes or any(index < 0 for index in self.episodes):
++                raise ValueError("episodes must contain non-negative episode IDs")
++            if len(set(self.episodes)) != len(self.episodes):
++                raise ValueError("episodes must not contain duplicate episode IDs")
++            if self.cache_videos:
++                raise ValueError("Episode selection requires cache_videos=False; the video cache uses full-dataset indices")
+         if self.batch_size <= 0:
+             raise ValueError(f"batch_size must be positive, got {self.batch_size}")
+         if self.num_workers < 0:
+diff --git a/src/verl_vla/utils/dataloader/lerobot.py b/src/verl_vla/utils/dataloader/lerobot.py
+index 3ed7d98..4a3beb4 100644
+--- a/src/verl_vla/utils/dataloader/lerobot.py
++++ b/src/verl_vla/utils/dataloader/lerobot.py
+@@ -109,6 +109,7 @@ def build_lerobot_dataset(
+         repo_id=repo_id or data_config.repo_id,
+         root=root if root is not None else data_config.root,
+         revision=data_config.revision,
++        episodes=data_config.episodes,
+         video_backend=data_config.video_backend,
+         delta_timestamps=delta_timestamps,
+     )
+diff --git a/src/verl_vla/workers/config/rollout.py b/src/verl_vla/workers/config/rollout.py
+index 17b4f06..461d5e5 100644
+--- a/src/verl_vla/workers/config/rollout.py
++++ b/src/verl_vla/workers/config/rollout.py
+@@ -34,6 +34,9 @@ class RolloutConfig(BaseConfig):
+     """VLA rollout config with only fields required by VLA trainers/workers."""
+ 
+     _target_: str = "verl_vla.workers.config.RolloutConfig"
++    # Optional explicit RNG initialization for native standalone policy rollout.
++    seed: Optional[int] = None
++    action_trace_path: Optional[str] = None
+     name: Optional[str] = None
+     mode: str = "async_envloop"
+     nnodes: int = 0
+diff --git a/src/verl_vla/workers/engine/fsdp/fsdp_utils.py b/src/verl_vla/workers/engine/fsdp/fsdp_utils.py
+index cbf0927..ee03535 100644
+--- a/src/verl_vla/workers/engine/fsdp/fsdp_utils.py
++++ b/src/verl_vla/workers/engine/fsdp/fsdp_utils.py
+@@ -11,8 +11,31 @@
+ # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+-from torch.distributed.fsdp import fully_shard
+-from verl.utils.fsdp_utils import CPUOffloadPolicy, maybe_patch_fsdp_module
++from contextlib import contextmanager
++
++import torch
++from torch.distributed.fsdp import FullyShardedDataParallel as FSDP, fully_shard
++from verl.utils.fsdp_utils import CPUOffloadPolicy, fsdp_version, maybe_patch_fsdp_module, merged_lora_context
++
++
++@contextmanager
++def merged_native_lora_context(model):
++    """Also merge adapters owned by the native policy's root FSDP group.
++
++    Native policies leave action projections outside transformer groups. The
++    pinned verl helper visits only non-root groups; its backup/restore lifecycle
++    remains authoritative, but these remaining adapters must also enter exports.
++    """
++    from peft.tuners.lora import LoraLayer
++
++    with merged_lora_context(model, backup_adapters=True):
++        if fsdp_version(model) == 2:
++            with FSDP.summon_full_params(model, writeback=True, with_grads=False):
++                with torch.no_grad():
++                    for module in model.modules():
++                        if isinstance(module, LoraLayer) and not module.merged:
++                            module.merge()
++        yield
+ 
+ 
+ def _select_fsdp2_wrap_targets(model, transformer_layer_cls_to_wrap):
+diff --git a/src/verl_vla/workers/engine/fsdp/native_policy_checkpoint_manager.py b/src/verl_vla/workers/engine/fsdp/native_policy_checkpoint_manager.py
+index d0f1cfb..d3a90d0 100644
+--- a/src/verl_vla/workers/engine/fsdp/native_policy_checkpoint_manager.py
++++ b/src/verl_vla/workers/engine/fsdp/native_policy_checkpoint_manager.py
+@@ -24,10 +24,11 @@ from verl.utils.checkpoint.fsdp_checkpoint_manager import FSDPCheckpointManager
+ from verl.utils.fsdp_utils import (
+     fsdp_version,
+     get_fsdp_full_state_dict,
+-    merged_lora_context,
+     normalize_peft_param_name,
+ )
+ 
++from .fsdp_utils import merged_native_lora_context
++
+ 
+ def _contains_peft_model(model: torch.nn.Module) -> bool:
+     from peft import PeftModel
+@@ -64,6 +65,25 @@ def _save_lora_adapter(
+ class NativePolicyFSDPCheckpointManager(FSDPCheckpointManager):
+     """Delegate ``hf_model`` export to the VLA adapter instead of AutoModel."""
+ 
++    def load_checkpoint(self, local_path, hdfs_path=None, del_local_after_load=False):
++        result = super().load_checkpoint(local_path, hdfs_path, del_local_after_load)
++        # verl's retention list is process-local. Rebuild it only after a
++        # successful local resume so the next save respects the disk budget.
++        actor_path = Path(local_path)
++        step_dir = actor_path.parent
++        if not del_local_after_load and hdfs_path is None and step_dir.name.startswith("global_step_"):
++            resumed_step = int(step_dir.name.removeprefix("global_step_"))
++            previous = []
++            for candidate in step_dir.parent.glob("global_step_*"):
++                suffix = candidate.name.removeprefix("global_step_")
++                if not suffix.isdigit() or candidate.is_symlink():
++                    continue
++                path = candidate / actor_path.name
++                if int(suffix) <= resumed_step and path.is_dir() and not path.is_symlink():
++                    previous.append((int(suffix), str(path)))
++            self.previous_saved_paths = [path for _, path in sorted(previous)]
++        return result
++
+     def save_checkpoint(self, local_path, hdfs_path=None, global_step=0, max_ckpt_to_keep=None):
+         should_export = self.should_save_hf_model
+         original_contents = self.checkpoint_save_contents
+@@ -104,7 +124,7 @@ class NativePolicyFSDPCheckpointManager(FSDPCheckpointManager):
+                 del state_dict
+             torch.distributed.barrier()
+ 
+-            with merged_lora_context(self.model, backup_adapters=True):
++            with merged_native_lora_context(self.model):
+                 state_dict = get_fsdp_full_state_dict(self.model, offload_to_cpu=True, rank0_only=True)
+                 state_dict = {name: tensor.clone() for name, tensor in state_dict.items()}
+             state_dict = normalize_peft_param_name(state_dict)
+diff --git a/src/verl_vla/workers/engine/fsdp/vla_impl.py b/src/verl_vla/workers/engine/fsdp/vla_impl.py
+index 501750b..fd96328 100644
+--- a/src/verl_vla/workers/engine/fsdp/vla_impl.py
++++ b/src/verl_vla/workers/engine/fsdp/vla_impl.py
+@@ -29,7 +29,6 @@ from verl.utils.fsdp_utils import (
+     fsdp2_load_full_state_dict,
+     fsdp_version,
+     load_fsdp_model_to_gpu,
+-    merged_lora_context,
+     normalize_peft_param_name,
+     offload_fsdp_model_to_cpu,
+     set_reshard_after_forward,
+@@ -39,7 +38,7 @@ from verl.utils.py_functional import convert_to_regular_types
+ from verl.workers.engine import EngineRegistry
+ from verl.workers.engine.fsdp.transformer_impl import FSDPEngine
+ 
+-from .fsdp_utils import apply_fsdp2
++from .fsdp_utils import apply_fsdp2, merged_native_lora_context
+ 
+ logger = logging.getLogger(__name__)
+ logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
+@@ -166,7 +165,7 @@ class VLAFSDPEngine(FSDPEngine):
+             )
+ 
+         load_fsdp_model_to_gpu(self.module)
+-        with merged_lora_context(self.module, backup_adapters=True):
++        with merged_native_lora_context(self.module):
+             params = normalize_peft_param_name(self.module.state_dict())
+             params = {name: param.clone() for name, param in params.items()}
+ 
+diff --git a/src/verl_vla/workers/rollout/hf_rollout.py b/src/verl_vla/workers/rollout/hf_rollout.py
+index 38db66f..31ed457 100644
+--- a/src/verl_vla/workers/rollout/hf_rollout.py
++++ b/src/verl_vla/workers/rollout/hf_rollout.py
+@@ -12,7 +12,11 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ import logging
++import random
++import hashlib
++import json
+ import os
++from pathlib import Path
+ from typing import Any
+ 
+ import numpy as np
+@@ -47,6 +51,16 @@ class HFRollout(BaseRollout):
+         **kwargs,
+     ):
+         super().__init__(config=config, model_config=model_config, device_mesh=device_mesh)
++        self._action_trace_count = 0
++        self._action_trace_path = config.action_trace_path
++        if config.seed is not None:
++            assert torch.distributed.get_world_size() == 1, "Seed audit is limited to one model worker"
++            random.seed(config.seed)
++            np.random.seed(config.seed)
++            torch.manual_seed(config.seed)
++            torch.cuda.manual_seed_all(config.seed)
++        if self._action_trace_path:
++            assert config.seed is not None, "Action audit requires an explicit rollout seed"
+         self.engine = engine
+         self.module = module if module is not None else (engine.module if engine is not None else None)
+         self.actor_config = actor_config
+@@ -79,6 +93,17 @@ class HFRollout(BaseRollout):
+         if self.output_critic_value:
+             register_fsdp_forward_method(self.module, "sac_get_critic_value")
+ 
++    @staticmethod
++    def _trace_tensors(batch):
++        return {key: {"shape": list(value.shape), "dtype": str(value.dtype),
++                      "sha256": hashlib.sha256(value.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()}
++                for key, value in sorted(batch.items())}
++
++    @staticmethod
++    def _trace_rng():
++        return {"cpu": hashlib.sha256(torch.get_rng_state().numpy().tobytes()).hexdigest(),
++                "cuda": hashlib.sha256(torch.cuda.get_rng_state().cpu().numpy().tobytes()).hexdigest()}
++
+     def _apply_acp_prompt_tag(self, prompts: DataProto) -> DataProto:
+         acp_config = self.config.acp
+         if not acp_config.enable:
+@@ -105,6 +130,36 @@ class HFRollout(BaseRollout):
+         return prompts
+ 
+     def generate_sequences(self, prompts: DataProto) -> DataProto:
++        audit_path = os.environ.get("PORTFOLIO_ROLLOUT_AUDIT")
++        if audit_path and not getattr(self, "_portfolio_audit_written", False):
++            # Opt-in observation only: capture the actual rollout module after
++            # checkpoint restoration and immediately before its first action.
++            world_size = torch.distributed.get_world_size() if torch.distributed.is_initialized() else 1
++            assert world_size == 1, "This parameter fingerprint audit requires one model shard"
++            tensors = []
++            for name, parameter in self.module.named_parameters():
++                if not any(key in name for key in ("action_in_proj.", "action_out_proj.")):
++                    continue
++                local = parameter.to_local() if hasattr(parameter, "to_local") else parameter
++                array = local.detach().float().cpu().contiguous().numpy()
++                tensors.append({"name": name, "shape": list(array.shape),
++                                "float32_sha256": hashlib.sha256(array.tobytes()).hexdigest()})
++            assert tensors, "No action projection parameters found for rollout audit"
++            destination = Path(audit_path)
++            destination.parent.mkdir(parents=True, exist_ok=True)
++            destination.write_text(json.dumps({
++                "shared_actor_engine_present": self.engine is not None,
++                "rollout_module_is_actor_engine_module": self.engine is not None and self.module is self.engine.module,
++                "world_size": world_size, "parameters": tensors,
++                "timing": "Immediately before first generate_sequences call, after trainer checkpoint load",
++            }, indent=2))
++            self._portfolio_audit_written = True
++        trace = None
++        if self._action_trace_path:
++            trace = {"call_index": self._action_trace_count, "seed": self.config.seed,
++                     "torch_initial_seed": torch.initial_seed(), "cuda_initial_seed": torch.cuda.initial_seed(),
++                     "input_tensors": self._trace_tensors(prompts.batch), "rng_before": self._trace_rng(),
++                     "input_non_tensors": {k: v.tolist() for k, v in sorted(prompts.non_tensor_batch.items())}}
+         prompts = self._apply_acp_prompt_tag(prompts)
+         with torch.autocast(device_type=get_device_name(), dtype=torch.bfloat16):
+             eval = bool(prompts.meta_info.get("eval", False))
+@@ -115,6 +170,13 @@ class HFRollout(BaseRollout):
+             )
+ 
+         ret = output.to_data_proto()
++        if trace is not None:
++            trace.update(output_tensors=self._trace_tensors(ret.batch), rng_after=self._trace_rng())
++            destination = Path(self._action_trace_path)
++            destination.parent.mkdir(parents=True, exist_ok=True)
++            with destination.open("a") as stream:
++                stream.write(json.dumps(trace, sort_keys=True) + "\n")
++            self._action_trace_count += 1
+         if self.output_critic_value:
+             with torch.autocast(device_type=get_device_name(), dtype=torch.bfloat16):
+                 critic_value = self.module.sac_get_critic_value(prompts, output, self.tokenizer)
+diff --git a/src/verl_vla/workflows/config/data/lerobot_dataloader.yaml b/src/verl_vla/workflows/config/data/lerobot_dataloader.yaml
+index e0ab220..186de52 100644
+--- a/src/verl_vla/workflows/config/data/lerobot_dataloader.yaml
++++ b/src/verl_vla/workflows/config/data/lerobot_dataloader.yaml
+@@ -10,6 +10,9 @@ root: null
+ # Dataset revision or branch.
+ revision: main
+ 
++# Explicit episode IDs for training/validation isolation. Null selects all episodes.
++episodes: null
++
+ # Batch size produced by the PyTorch dataloader.
+ batch_size: 32
+ 

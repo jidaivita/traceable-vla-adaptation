@@ -1,0 +1,134 @@
+{
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 161,
+      "sha256": "ee866d474920b5e945bcaa506f27a7f3c3cee756cdbcde3eb0bd96b07793d4ab"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3983,
+      "sha256": "b799cc78b24c48a02a4c836d09cdb0ce550fd86153509c21bc69f536aa5789a7"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 488,
+      "sha256": "26c3b48149830514a3ea73bb441d8a63613121e4f2a045aa5bfa4e0c2dc4be8f"
+    },
+    {
+      "path": "configs/evaluation_protocol.json",
+      "bytes": 2885,
+      "sha256": "687aab11ca64066f0f5885aeb8407cc287865d1d7998d03915d474f643637fa0"
+    },
+    {
+      "path": "docs/EVALUATION.md",
+      "bytes": 980,
+      "sha256": "f9232cf7e5f6d3c602c111149eecb5104d412d6b51068014a3e355740fa27b9e"
+    },
+    {
+      "path": "docs/RELEASE.md",
+      "bytes": 827,
+      "sha256": "5d815abf505b8d7a6ad155290d1bf2f960df778eb9b1670969f81f4b9bb5557b"
+    },
+    {
+      "path": "licenses/verl-vla.LICENSE",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "patches/verl-vla.patch",
+      "bytes": 23130,
+      "sha256": "5a070c087bbbe281a30862f8cf59a26ad9bbc4581f366b5992708d009e6b1491"
+    },
+    {
+      "path": "project.json",
+      "bytes": 349,
+      "sha256": "502957d5c2486cd15d4b4122cc4ee30c44afe154c927beacc64068013c855838"
+    },
+    {
+      "path": "results/episodes.json",
+      "bytes": 24107,
+      "sha256": "9f21be71f8be187eed3a85a36262b46b198dc34501f0c43542c9f868c29658fe"
+    },
+    {
+      "path": "results/repeatability.json",
+      "bytes": 4169,
+      "sha256": "12e6e1a20047819d9aad2a72ce213d934e23e3547b01c4f26cc2f5574c75c805"
+    },
+    {
+      "path": "scripts/capture_vla_merge_reference.py",
+      "bytes": 1342,
+      "sha256": "36588e2385d2f5558444c3e170063e570462281eaa092239ff490e41bc7e6165"
+    },
+    {
+      "path": "scripts/export_vla_adapter.py",
+      "bytes": 2789,
+      "sha256": "8d9c39a4d5973c803dd428656c7ea948612d7d83efd70f64cba2035b8a093ac9"
+    },
+    {
+      "path": "scripts/index_native_eval_videos.py",
+      "bytes": 6640,
+      "sha256": "bc8a635d554e516e456f85dcbd09e11f7055cc6ae4865b8e5b8415862b73d27c"
+    },
+    {
+      "path": "scripts/install_upstream.py",
+      "bytes": 882,
+      "sha256": "88b8eab5b7c98895ea77a863863852bf0e17d6d3a2403e16806e61b3b0414286"
+    },
+    {
+      "path": "scripts/prepare_vla_data.py",
+      "bytes": 5986,
+      "sha256": "c64c14d2170f252b4b842a37717467c324ade1a99a62a1aabfc5aa0e571e538a"
+    },
+    {
+      "path": "scripts/run_vla_eval.py",
+      "bytes": 4537,
+      "sha256": "4df832e5c071f8f65a4431fd1ce700b8251cfcd95d78e26ba0be4859f01fd1e8"
+    },
+    {
+      "path": "scripts/run_vla_sft.py",
+      "bytes": 5176,
+      "sha256": "8b10e908f6ec68fd6807b8f1828747495cc41ea954f31157c0a244d36dc46dd2"
+    },
+    {
+      "path": "scripts/select_vla_candidate.py",
+      "bytes": 3337,
+      "sha256": "2986a8fedd971dcc9cd512aeea43abf8c84a73e687f99e43db2b79c47c4d4723"
+    },
+    {
+      "path": "scripts/summarize_results.py",
+      "bytes": 668,
+      "sha256": "28ea52c8f8e78a16bec65810ffec71b89dee176faa7ae562a238462d50559da5"
+    },
+    {
+      "path": "scripts/test_pi05_lora_export.py",
+      "bytes": 3315,
+      "sha256": "0eece59443bf0922c019ab1441d020df65ab8da1404751043e990d4bc2361e6f"
+    },
+    {
+      "path": "scripts/validate_vla_adapter.py",
+      "bytes": 4147,
+      "sha256": "c990193a3d11dc5e084e86f1754c52f16fc9e60a3fcddd15d2eb9af441bbb637"
+    },
+    {
+      "path": "scripts/verify_vla_export.py",
+      "bytes": 2155,
+      "sha256": "00ccbab0c2cc9c87c51d1db4ab216ee319f06a875d6340b33dbf408034f8ccda"
+    },
+    {
+      "path": "upstream.json",
+      "bytes": 968,
+      "sha256": "405941c74dd83297204ba0f27def7244fc1bfd9c334fe6657f7e05ea7882f65b"
+    },
+    {
+      "path": "release_checks.json",
+      "sha256": "bb8aa65d44082e0904e80cb62b9dfd15ae33bb19d2abeff788770165c4531082",
+      "bytes": 726
+    }
+  ]
+}

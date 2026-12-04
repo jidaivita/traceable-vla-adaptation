@@ -1,0 +1,23 @@
+{
+  "name": "verl-vla",
+  "url": "https://github.com/verl-project/verl-vla.git",
+  "revision": "c1de826c7c9256e4d9b6900091e4b0e243d16f5e",
+  "patch": "patches/verl-vla.patch",
+  "patch_sha256": "5a070c087bbbe281a30862f8cf59a26ad9bbc4581f366b5992708d009e6b1491",
+  "modified_files": [
+    "src/verl_vla/envs/base.py",
+    "src/verl_vla/envs/libero/config.py",
+    "src/verl_vla/envs/libero/libero_env.py",
+    "src/verl_vla/recorder/impl/video.py",
+    "src/verl_vla/train_cluster/cluster.py",
+    "src/verl_vla/utils/dataloader/config.py",
+    "src/verl_vla/utils/dataloader/lerobot.py",
+    "src/verl_vla/workers/config/rollout.py",
+    "src/verl_vla/workers/engine/fsdp/fsdp_utils.py",
+    "src/verl_vla/workers/engine/fsdp/native_policy_checkpoint_manager.py",
+    "src/verl_vla/workers/engine/fsdp/vla_impl.py",
+    "src/verl_vla/workers/rollout/hf_rollout.py",
+    "src/verl_vla/workflows/config/data/lerobot_dataloader.yaml"
+  ],
+  "patch_apply_checked": true
+}

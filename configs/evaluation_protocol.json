@@ -1,0 +1,77 @@
+{
+  "version": "vla-mainline-v1",
+  "purpose": "A fixed deployment release with explicit policy RNG and all-ten-task repeatability; no new model training or hyperparameter selection.",
+  "tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "initial_state_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "trials_per_task": 8,
+  "planned_accepted_episodes": 240,
+  "models": {
+    "base": "<workspace>/models/Miical/pi05-base",
+    "selected_lora": "<workspace>/runs/vla/deployment/pi05-lora-selected-bf16"
+  },
+  "arms": {
+    "base": "base",
+    "selected_a": "selected_lora",
+    "selected_b": "selected_lora"
+  },
+  "primary_arm": "selected_a",
+  "repeat_arm": "selected_b",
+  "norm_sha256": "2ca75894e85b0dd6f8b4c88c9d1680ceef144fa5ac7135a57429d5e57d0694c3",
+  "model_seed": 20261204,
+  "environment_seed": 42,
+  "fixed_inference": {
+    "prediction_horizon": 10,
+    "execution_chunk": 10,
+    "horizon": 256,
+    "pipeline_stages": 2,
+    "envs_per_stage": 2,
+    "ray_cpus": 6,
+    "denoising_steps": 10,
+    "dtype": "bfloat16"
+  },
+  "run_order": "For each task, base then selected_a then selected_b in one single-GPU job. At most four task jobs at once; native evaluation still has one GPU and identical CPU/env batching.",
+  "resources": {
+    "partition": "gpu_4090",
+    "gpus_per_task": 1,
+    "cpus_per_task": 6,
+    "array": "0-9%4",
+    "wall_limit_per_task": "01:10:00",
+    "excluded_node": "wqd10nba08g2"
+  },
+  "release_checks": [
+    "Actual model/source/input hashes before and after each task job",
+    "Model RNG seed receipt on every call",
+    "Native episode IDs and direct video identity sidecars",
+    "Full ordered input/output/RNG and decoded video comparison for selected_a versus selected_b",
+    "All outcomes kept; no accuracy threshold and no rerun to choose better scores"
+  ],
+  "statistics": "Primary80paired task/init units: base versus selected_a. Report selected_b independently and compare exact traces; never average/select repetitions for the headline. Task-stratified paired scene bootstrap; no training-seed population claim.",
+  "boundaries": [
+    "Existing IDs0..7 were used in historical audits; this is a release/reproducibility check, not new unseen task or scene evidence.",
+    "240accepted episodes still use80distinct task/init units, with three policy executions each.",
+    "The earlier4-case development check and its unmet same-allocation condition remain unchanged. This is a newly frozen all-ten-task release study.",
+    "Different tasks may use different physical GPUs; the three arms within each task must share one allocation and physicalGPU.",
+    "Base is the project deployment baseline, not a verified official strongest benchmark baseline.",
+    "No causal attribution of historical91%to78.75%difference to the RNG fix; no requirement to restore91%."
+  ]
+}
